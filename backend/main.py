@@ -1,3 +1,6 @@
+from database.connection import Base, engine
+import models
+
 from fastapi import FastAPI
 
 from routes.schools import router as schools_router
@@ -12,6 +15,8 @@ app = FastAPI(
     description="Backend API for the AI-Based Course Recommendation System",
     version="1.0.0"
 )
+
+Base.metadata.create_all(bind=engine)
 
 app.add_middleware(
     CORSMiddleware,
