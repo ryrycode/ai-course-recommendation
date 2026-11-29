@@ -110,13 +110,13 @@ export default function CoursesPage() {
     <>
       {/* Header */}
       <div className="flex justify-between items-center">
-        <h1 className="text-4xl font-bold text-green-700">
+        <h1 className="text-4xl font-bold text-[#293a6d]">
           Course Management
         </h1>
 
         <button
           onClick={openAddModal}
-          className="bg-green-700 hover:bg-green-800 text-white px-6 py-3 rounded-lg"
+          className="bg-blue-900 hover:bg-[#293a6d] text-white px-6 py-3 rounded-lg"
         >
           + Add Course
         </button>
@@ -135,7 +135,7 @@ export default function CoursesPage() {
 
       {/* Course Table */}
       <table className="w-full bg-white rounded-lg overflow-hidden">
-        <thead className="bg-green-700 text-white">
+        <thead className="bg-blue-900 text-white">
           <tr>
             <th className="text-left p-4">
               Course

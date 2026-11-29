@@ -15,7 +15,7 @@ export default function AdminStatCard({
                 {title}
             </p>
 
-            <h2 className="text-4xl font-bold text-green-700 mt-2">
+            <h2 className="text-4xl font-bold text-blue-800 mt-2">
                 {value}
             </h2>
 

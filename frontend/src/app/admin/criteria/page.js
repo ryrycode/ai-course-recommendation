@@ -150,7 +150,7 @@ export default function CriteriaPage() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-4xl font-bold text-green-700">
+          <h1 className="text-4xl font-bold text-[#293a6d]">
             Recommendation Criteria
           </h1>
 
@@ -161,7 +161,7 @@ export default function CriteriaPage() {
 
         <button
           onClick={openAddModal}
-          className="bg-green-700 hover:bg-green-800 text-white px-6 py-3 rounded-lg"
+          className="bg-blue-900 hover:bg-[#293a6d] text-white px-6 py-3 rounded-lg"
         >
           + Add Criterion
         </button>
@@ -170,7 +170,7 @@ export default function CriteriaPage() {
       {/* Criteria Table */}
       <div className="mt-8">
         <table className="w-full bg-white rounded-lg overflow-hidden">
-          <thead className="bg-green-700 text-white">
+          <thead className="bg-blue-900 text-white">
             <tr>
               <th className="text-left p-4">
                 Criterion

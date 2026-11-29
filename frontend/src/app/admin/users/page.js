@@ -151,7 +151,7 @@ export default function UsersPage() {
     <>
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-4xl font-bold text-green-700">
+          <h1 className="text-4xl font-bold text-[#293a6d]">
             Staff Accounts
           </h1>
 
@@ -162,7 +162,7 @@ export default function UsersPage() {
 
         <button
           onClick={openAddModal}
-          className="bg-green-700 hover:bg-green-800 text-white px-6 py-3 rounded-lg"
+          className="bg-blue-900 hover:bg-[#293a6d] text-white px-6 py-3 rounded-lg"
         >
           + Add Staff Account
         </button>
@@ -179,7 +179,7 @@ export default function UsersPage() {
       </div>
 
       <table className="w-full bg-white rounded-lg overflow-hidden">
-        <thead className="bg-green-700 text-white">
+        <thead className="bg-blue-900 text-white">
           <tr>
             <th className="text-left p-4">Name</th>
             <th className="text-left p-4">Email</th>

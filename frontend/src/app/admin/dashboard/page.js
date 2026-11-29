@@ -5,7 +5,7 @@ export default function Dashboard() {
   return (
     <>
       <div>
-        <h1 className="text-4xl font-bold text-green-700">
+        <h1 className="text-4xl font-bold text-[#293a6d]">
           Thinker Platform Administration
         </h1>
 
@@ -47,7 +47,7 @@ export default function Dashboard() {
       {/* Quick Actions */}
       <div className="mt-10">
 
-        <h2 className="text-2xl font-bold text-green-700">
+        <h2 className="text-2xl font-bold text-[#293a6d]">
           Quick Actions
         </h2>
 
@@ -55,35 +55,35 @@ export default function Dashboard() {
 
           <Link
             href="/admin/schools"
-            className="bg-green-700 hover:bg-green-800 text-white p-5 rounded-xl text-center"
+            className="bg-blue-900 hover:bg-[#293a6d] text-white p-5 rounded-xl text-center"
           >
             Manage Schools
           </Link>
 
           <Link
             href="/admin/users"
-            className="bg-green-700 hover:bg-green-800 text-white p-5 rounded-xl text-center"
+            className="bg-blue-900 hover:bg-[#293a6d] text-white p-5 rounded-xl text-center"
           >
             Manage Staff Accounts
           </Link>
 
           <Link
             href="/admin/questions"
-            className="bg-green-700 hover:bg-green-800 text-white p-5 rounded-xl text-center"
+            className="bg-blue-900 hover:bg-[#293a6d] text-white p-5 rounded-xl text-center"
           >
             Manage Questions
           </Link>
 
           <Link
             href="/admin/courses"
-            className="bg-green-700 hover:bg-green-800 text-white p-5 rounded-xl text-center"
+            className="bg-blue-900 hover:bg-[#293a6d] text-white p-5 rounded-xl text-center"
           >
             Manage Courses
           </Link>
 
           <Link
             href="/admin/criteria"
-            className="bg-green-700 hover:bg-green-800 text-white p-5 rounded-xl text-center"
+            className="bg-blue-900 hover:bg-[#293a6d] text-white p-5 rounded-xl text-center"
           >
             Recommendation Criteria
           </Link>

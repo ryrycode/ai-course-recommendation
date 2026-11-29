@@ -10,7 +10,7 @@ export default function AdminLogin() {
 
         <div className="text-center">
 
-          <h1 className="text-4xl font-bold text-green-700">
+          <h1 className="text-4xl tracking-medium [font-family:'Gulfs_Display',sans-serif] [transform:scaleX(1.3)] translate-y-0 text-green-700">
             Thinker
           </h1>
 
@@ -24,28 +24,28 @@ export default function AdminLogin() {
 
           <div>
 
-            <label className="block font-semibold mb-2">
+            <label className="block text-black font-semibold mb-2">
               Email
             </label>
 
             <input
               type="email"
               placeholder="Enter your email"
-              className="w-full border rounded-lg p-3"
+              className="w-full border text-gray-600 border-black rounded-lg p-3"
             />
 
           </div>
 
           <div>
 
-            <label className="block font-semibold mb-2">
+            <label className="block text-black font-semibold mb-2">
               Password
             </label>
 
             <input
               type="password"
               placeholder="Enter your password"
-              className="w-full border rounded-lg p-3"
+              className="w-full border text-gray-600 border-black rounded-lg p-3"
             />
 
           </div>

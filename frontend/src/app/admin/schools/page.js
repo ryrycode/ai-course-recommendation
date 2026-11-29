@@ -1,185 +1,321 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import QuestionCard from "@/components/QuestionCard";
-import questions from "@/data/mockAdminQuestions";
-import ThinkerLogo from "@/components/ThinkerLogo";
 
-export default function AssessmentQuestions() {
-  const router = useRouter();
-  const [currentSection, setCurrentSection] = useState(1);
+const initialSchools = [
+  {
+    id: 1,
+    name: "Muntinlupa National Highschool",
+    code: "MNHS",
+    status: "Active",
+  },
+  {
+    id: 2,
+    name: "Lyceum of Alabang",
+    code: "LOA",
+    status: "Active",
+  },
+  {
+    id: 3,
+    name: "Demo Integrated School",
+    code: "DIS",
+    status: "Active",
+  },
+];
 
-  const totalSections = 3;
+export default function SchoolsPage() {
+  const [schools, setSchools] = useState(initialSchools);
 
-  const filteredQuestions = questions.filter(function (question) {
-    return question.section === currentSection;
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+
+  const [schoolName, setSchoolName] = useState("");
+  const [schoolCode, setSchoolCode] = useState("");
+
+  function openAddModal() {
+    setEditingId(null);
+    setSchoolName("");
+    setSchoolCode("");
+    setShowModal(true);
+  }
+
+  function openEditModal(school) {
+    setEditingId(school.id);
+    setSchoolName(school.name);
+    setSchoolCode(school.code);
+    setShowModal(true);
+  }
+
+  function handleSaveSchool() {
+    if (!schoolName.trim() || !schoolCode.trim()) {
+      alert("Please fill in all fields.");
+      return;
+    }
+
+    if (editingId !== null) {
+      setSchools((previous) =>
+        previous.map((school) =>
+          school.id === editingId
+            ? {
+                ...school,
+                name: schoolName,
+                code: schoolCode,
+              }
+            : school
+        )
+      );
+    } else {
+      const newSchool = {
+        id:
+          schools.length > 0
+            ? Math.max(...schools.map((school) => school.id)) + 1
+            : 1,
+        name: schoolName,
+        code: schoolCode,
+        status: "Active",
+      };
+
+      setSchools((previous) => [...previous, newSchool]);
+    }
+
+    setSchoolName("");
+    setSchoolCode("");
+    setEditingId(null);
+    setShowModal(false);
+  }
+
+  function handleDeleteSchool(id) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this school?"
+    );
+
+    if (!confirmed) return;
+
+    setSchools((previous) =>
+      previous.filter((school) => school.id !== id)
+    );
+  }
+
+  const filteredSchools = schools.filter((school) => {
+    const search = searchTerm.toLowerCase();
+
+    return (
+      school.name.toLowerCase().includes(search) ||
+      school.code.toLowerCase().includes(search)
+    );
   });
 
-  const currentTitle =
-    filteredQuestions.length > 0
-      ? filteredQuestions[0].title
-      : "Assessment";
-
-  function handleNext() {
-    if (currentSection < totalSections) {
-      setCurrentSection(currentSection + 1);
-    } else {
-      router.push("/results");
-    }
-  }
-
-  function handlePrevious() {
-    if (currentSection > 1) {
-      setCurrentSection(currentSection - 1);
-    } else {
-      router.push("/student");
-    }
-  }
-
   return (
-    <main className="min-h-screen bg-gradient-to-r from-[#cdffd8] to-[#94b9ff] px-8 py-8">
+    <div>
 
-      <div className="mb-8">
-        <ThinkerLogo />
+      {/* HEADER */}
+      <div className="flex items-center justify-between">
+
+        <div>
+          <h1 className="text-4xl font-bold text-[#293a6d]">
+            School Management
+          </h1>
+
+          <p className="mt-2 text-gray-600">
+            Manage the schools registered in the Thinker platform.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="rounded-lg bg-blue-900 px-6 py-3 text-sm font-bold text-white hover:bg-[#293a6d]"
+        >
+          + Add School
+        </button>
+
       </div>
 
-      <div className="mx-auto flex max-w-7xl gap-12">
+      {/* SEARCH */}
+      <div className="mt-8">
 
-        {/* LEFT STEPPER */}
-        <div className="w-64 shrink-0 pt-8">
+        <input
+          type="text"
+          placeholder="Search schools..."
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          className="w-full rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-800 outline-none placeholder:text-gray-400 focus:border-[#293a6d]"
+        />
 
-          <h2 className="mb-6 text-2xl font-bold text-[#111827]">
-            Step 2 of 2
-          </h2>
+      </div>
 
-          {/* STEP 1 */}
-          <div className="relative flex items-center">
+      {/* SCHOOL TABLE */}
+      <div className="mt-6 overflow-hidden rounded-lg bg-white shadow-sm">
 
-            <div className="z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2F4385] text-lg font-bold text-white">
-              ✓
-            </div>
+        <div className="overflow-x-auto">
 
-            <p className="ml-5 text-sm font-semibold text-[#111827]">
-              Assessment Information
-            </p>
+          <table className="w-full">
 
-            <div className="absolute left-[21px] top-11 h-16 w-0.5 bg-[#2F4385]"></div>
+            <thead className="bg-blue-900 text-white">
 
-          </div>
+              <tr>
 
-          {/* STEP 2 */}
-          <div className="mt-16 flex items-center">
+                <th className="p-4 text-left text-sm">
+                  School
+                </th>
 
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2F4385] text-lg font-bold text-white">
-              2
-            </div>
+                <th className="p-4 text-left text-sm">
+                  School Code
+                </th>
 
-            <p className="ml-5 text-sm font-semibold text-[#111827]">
-              Assessment
-            </p>
+                <th className="p-4 text-left text-sm">
+                  Status
+                </th>
 
-          </div>
+                <th className="p-4 text-center text-sm">
+                  Actions
+                </th>
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              {filteredSchools.map((school) => (
+
+                <tr
+                  key={school.id}
+                  className="border-b text-gray-800"
+                >
+
+                  <td className="p-4 font-semibold">
+                    {school.name}
+                  </td>
+
+                  <td className="p-4">
+                    {school.code}
+                  </td>
+
+                  <td className="p-4">
+
+                    <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                      {school.status}
+                    </span>
+
+                  </td>
+
+                  <td className="space-x-4 p-4 text-center">
+
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(school)}
+                      className="text-blue-600 hover:underline"
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSchool(school.id)}
+                      className="text-red-600 hover:underline"
+                    >
+                      Delete
+                    </button>
+
+                  </td>
+
+                </tr>
+
+              ))}
+
+              {filteredSchools.length === 0 && (
+
+                <tr>
+
+                  <td
+                    colSpan="4"
+                    className="p-8 text-center text-gray-600"
+                  >
+                    No schools found.
+                  </td>
+
+                </tr>
+
+              )}
+
+            </tbody>
+
+          </table>
 
         </div>
 
-        {/* RIGHT CARD */}
-        <div className="min-w-0 flex-1">
+      </div>
 
-          <div className="rounded-2xl bg-[#fffdf2] px-7 py-8 shadow-sm md:px-8 md:py-9">
+      {/* ADD / EDIT MODAL */}
+      {showModal && (
 
-            <h1 className="text-3xl font-bold text-[#111827]">
-              Assessment Questionnaire
-            </h1>
+        <div className="fixed inset-0 flex items-center justify-center bg-black/50 px-6">
 
-            <p className="mt-2 text-sm font-medium text-[#111827]">
-              Please answer each statement honestly based on your own
-              experiences, interests, and preferences.
-            </p>
+          <div className="w-full max-w-[550px] rounded-xl bg-white p-8 text-gray-800 shadow-lg">
 
-            {/* PROGRESS */}
-            <div className="mt-8">
+            <h2 className="text-2xl font-bold text-green-700">
+              {editingId !== null
+                ? "Edit School"
+                : "Add School"}
+            </h2>
 
-              <div className="flex items-center justify-between">
-
-                <p className="text-sm font-semibold text-[#2F4385]">
-                  Section {currentSection} of {totalSections}
-                </p>
-
-                <p className="text-xs font-medium text-gray-500">
-                  {currentSection === 1 && "33%"}
-                  {currentSection === 2 && "67%"}
-                  {currentSection === 3 && "100%"}
-                </p>
-
-              </div>
-
-              <div className="mt-2 h-2 w-full rounded-full bg-gray-200">
-
-                <div
-                  className={
-                    currentSection === 1
-                      ? "h-2 w-1/3 rounded-full bg-[#2F4385]"
-                      : currentSection === 2
-                      ? "h-2 w-2/3 rounded-full bg-[#2F4385]"
-                      : "h-2 w-full rounded-full bg-[#2F4385]"
-                  }
-                ></div>
-
-              </div>
-
-            </div>
-
-            {/* SECTION HEADER */}
-            <div className="mt-8 border-l-4 border-[#2F4385] bg-[#eef2ff] p-5">
-
-              <h2 className="text-xl font-bold text-[#2F4385]">
-                {currentTitle}
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-gray-600">
-                This section contains questions related to your abilities,
-                interests, and preferences.
-              </p>
-
-            </div>
-
-            {/* QUESTIONS */}
+            {/* SCHOOL NAME */}
             <div className="mt-6">
 
-              {filteredQuestions.map(function (item) {
-                return (
-                  <QuestionCard
-                    key={item.id}
-                    number={item.id}
-                    total={questions.length}
-                    name={"q" + item.id}
-                    question={item.question}
-                  />
-                );
-              })}
+              <label className="mb-2 block font-semibold">
+                School Name
+              </label>
+
+              <input
+                type="text"
+                value={schoolName}
+                onChange={(event) =>
+                  setSchoolName(event.target.value)
+                }
+                placeholder="Enter school name"
+                className="w-full rounded-lg border border-gray-300 bg-white p-3 text-gray-800 outline-none placeholder:text-gray-400"
+              />
 
             </div>
 
-            {/* BUTTONS */}
-            <div className="mt-8 flex items-center justify-between">
+            {/* SCHOOL CODE */}
+            <div className="mt-6">
+
+              <label className="mb-2 block font-semibold">
+                School Code
+              </label>
+
+              <input
+                type="text"
+                value={schoolCode}
+                onChange={(event) =>
+                  setSchoolCode(event.target.value.toUpperCase())
+                }
+                placeholder="Enter school code"
+                className="w-full rounded-lg border border-gray-300 bg-white p-3 text-gray-800 outline-none placeholder:text-gray-400"
+              />
+
+            </div>
+
+            {/* ACTIONS */}
+            <div className="mt-8 flex justify-end gap-4">
 
               <button
                 type="button"
-                onClick={handlePrevious}
-                className="rounded-full border border-gray-400 px-8 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-100"
+                onClick={() => setShowModal(false)}
+                className="rounded-lg border px-6 py-3 hover:bg-gray-100"
               >
-                BACK
+                Cancel
               </button>
 
               <button
                 type="button"
-                onClick={handleNext}
-                className="rounded-full bg-[#50505A] px-8 py-2.5 text-sm font-bold text-white hover:bg-[#3f3f47]"
+                onClick={handleSaveSchool}
+                className="rounded-lg bg-green-700 px-6 py-3 text-white hover:bg-green-800"
               >
-                {currentSection === totalSections
-                  ? "SUBMIT ASSESSMENT"
-                  : "NEXT"}
+                {editingId !== null ? "Update" : "Save"}
               </button>
 
             </div>
@@ -188,8 +324,8 @@ export default function AssessmentQuestions() {
 
         </div>
 
-      </div>
+      )}
 
-    </main>
+    </div>
   );
-}
+} 
