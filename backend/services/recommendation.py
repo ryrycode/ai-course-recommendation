@@ -1,34 +1,8 @@
 from collections import defaultdict
 
-
-COURSE_PROFILES = {
-    "Bachelor of Science in Information Technology": {
-        "Analytical & Logical": 1.00,
-        "Verbal & Linguistic": 0.50,
-        "Quantitative & Numerical": 0.90,
-        "Spatial & Mechanical": 0.60,
-        "Interpersonal & Emotional": 0.50,
-        "Organizational & Detail-Oriented": 0.90,
-    },
-
-    "Bachelor of Science in Computer Science": {
-        "Analytical & Logical": 1.00,
-        "Verbal & Linguistic": 0.40,
-        "Quantitative & Numerical": 1.00,
-        "Spatial & Mechanical": 0.70,
-        "Interpersonal & Emotional": 0.40,
-        "Organizational & Detail-Oriented": 0.80,
-    },
-
-    "Bachelor of Science in Business Administration": {
-        "Analytical & Logical": 0.70,
-        "Verbal & Linguistic": 0.90,
-        "Quantitative & Numerical": 0.80,
-        "Spatial & Mechanical": 0.30,
-        "Interpersonal & Emotional": 1.00,
-        "Organizational & Detail-Oriented": 1.00,
-    },
-}
+from models.course import Course
+from models.criterion import Criterion
+from models.course_criterion import CourseCriterion
 
 
 def calculate_category_scores(answers):
@@ -65,40 +39,78 @@ def calculate_category_scores(answers):
     return results
 
 
-def calculate_course_scores(category_results):
+def calculate_course_scores(db, category_results):
     """
-    Compare the student's category scores against
-    each course profile and calculate a compatibility score.
+    Calculate course compatibility using course-specific
+    weights stored in the database.
+
+    Compatibility is based ONLY on Skills Assessment scores.
     """
+
+    student_scores = {
+        result["category"]: result["percentage"]
+        for result in category_results
+    }
+
+    course_records = (
+        db.query(
+            Course,
+            Criterion.name,
+            CourseCriterion.weight
+        )
+        .join(
+            CourseCriterion,
+            CourseCriterion.course_id == Course.id
+        )
+        .join(
+            Criterion,
+            Criterion.id == CourseCriterion.criterion_id
+        )
+        .filter(
+            Course.status == "Active",
+            Criterion.active.is_(True)
+        )
+        .all()
+    )
+
+    course_profiles = {}
+
+    for course, criterion_name, weight in course_records:
+
+        if course.id not in course_profiles:
+            course_profiles[course.id] = {
+                "course_id": course.id,
+                "course": course.name,
+                "program_type": course.program_type,
+                "weighted_score": 0,
+                "total_weight": 0
+            }
+
+        student_score = student_scores.get(criterion_name, 0)
+
+        course_profiles[course.id]["weighted_score"] += (
+            student_score * weight
+        )
+
+        course_profiles[course.id]["total_weight"] += weight
 
     course_results = []
 
-    for course_name, profile in COURSE_PROFILES.items():
+    for profile in course_profiles.values():
 
-        weighted_score = 0
-        total_weight = 0
+        total_weight = profile["total_weight"]
 
-        for category in profile:
-            student_score = next(
-                (
-                    result["percentage"]
-                    for result in category_results
-                    if result["category"] == category
-                ),
-                0
-            )
-
-            weight = profile[category]
-
-            weighted_score += student_score * weight
-            total_weight += weight
+        if total_weight == 0:
+            continue
 
         compatibility = round(
-            weighted_score / total_weight
+            profile["weighted_score"] / total_weight
         )
 
         course_results.append({
-            "course": course_name,
+            "course_id": profile["course_id"],
+            "course": profile["course"],
+            "program_type": profile["program_type"],
             "compatibility": compatibility
         })
 

@@ -92,7 +92,14 @@ export default function AssessmentQuestionsPage() {
       try {
         // Temporary student ID for testing.
         // This will later come from the student information flow.
-        const studentId = 1;
+        const studentId = sessionStorage.getItem("thinkerStudentId");
+
+        if (!studentId) {
+          console.error("Student ID not found in sessionStorage.");
+          alert("Student information not found. Please start again.");
+          router.push("/student");
+          return;
+        }
 
         const attemptResponse = await fetch(
           `${API_BASE_URL}/assessment/attempts/?student_id=${studentId}`,

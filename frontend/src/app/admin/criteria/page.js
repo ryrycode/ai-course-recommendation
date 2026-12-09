@@ -1,277 +1,258 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export default function CriteriaPage() {
+  const router = useRouter();
+
+  const [criteriaList, setCriteriaList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
 
   const [criterionName, setCriterionName] = useState("");
   const [description, setDescription] = useState("");
-  const [weight, setWeight] = useState("");
 
-  const [editingId, setEditingId] = useState(null);
+  async function apiRequest(endpoint, options = {}) {
+    const token = sessionStorage.getItem("thinkerAdminToken");
 
-  const [criteriaList, setCriteriaList] = useState([
-    {
-      id: 1,
-      name: "Academic Performance",
-      description: "Evaluates the student's overall academic performance.",
-      weight: 25,
-      active: true,
-    },
-    {
-      id: 2,
-      name: "Strongest Subject",
-      description: "Considers the student's strongest academic subject.",
-      weight: 20,
-      active: true,
-    },
-    {
-      id: 3,
-      name: "Skills",
-      description: "Considers the student's identified strengths and skills.",
-      weight: 20,
-      active: true,
-    },
-    {
-      id: 4,
-      name: "Interests",
-      description: "Considers the student's activities and personal interests.",
-      weight: 20,
-      active: true,
-    },
-    {
-      id: 5,
-      name: "Work Preference",
-      description: "Considers the student's preferred working environment and style.",
-      weight: 15,
-      active: true,
-    },
-  ]);
+    if (!token) {
+      router.replace("/admin/login");
+      throw new Error("Session expired. Please log in again.");
+    }
 
-  function openAddModal() {
-    setEditingId(null);
-    setCriterionName("");
-    setDescription("");
-    setWeight("");
-    setShowModal(true);
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        ...options.headers,
+      },
+    });
+
+    if (response.status === 401) {
+      sessionStorage.removeItem("thinkerAdminToken");
+      sessionStorage.removeItem("thinkerAdminUser");
+      router.replace("/admin/login");
+      throw new Error("Session expired. Please log in again.");
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        data.detail || "Something went wrong."
+      );
+    }
+
+    return data;
   }
+
+  async function loadCriteria() {
+    const data = await apiRequest("/assessment/categories");
+    setCriteriaList(data);
+  }
+
+  useEffect(() => {
+    async function initializePage() {
+      try {
+        const currentUser = await apiRequest("/auth/me");
+
+        if (currentUser.role !== "SUPER_ADMIN") {
+          router.replace("/admin/dashboard");
+          return;
+        }
+
+        await loadCriteria();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    initializePage();
+  }, []);
 
   function openEditModal(item) {
     setEditingId(item.id);
     setCriterionName(item.name);
-    setDescription(item.description);
-    setWeight(item.weight);
+    setDescription(item.description || "");
     setShowModal(true);
   }
 
-  function handleSaveCriterion() {
-    if (
-      !criterionName.trim() ||
-      !description.trim() ||
-      !weight
-    ) {
-      alert("Please fill in all fields.");
+  async function handleSaveCriterion() {
+    if (!criterionName.trim()) {
+      alert("Please enter a category name.");
       return;
     }
 
-    const numericWeight = Number(weight);
+    try {
+      const existingCategory = criteriaList.find(
+        (item) => item.id === editingId
+      );
 
-    if (numericWeight <= 0 || numericWeight > 100) {
-      alert("Weight must be between 1 and 100.");
-      return;
-    }
-
-    if (editingId !== null) {
-      const updatedCriteria = criteriaList.map((item) => {
-        if (item.id === editingId) {
-          return {
-            ...item,
-            name: criterionName,
-            description,
-            weight: numericWeight,
-          };
-        }
-
-        return item;
+      await apiRequest(`/assessment/categories/${editingId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: criterionName.trim(),
+          description: description.trim(),
+          active: existingCategory.active,
+        }),
       });
 
-      setCriteriaList(updatedCriteria);
-    } else {
-      const newCriterion = {
-        id: Date.now(),
-        name: criterionName,
-        description,
-        weight: numericWeight,
-        active: true,
-      };
+      await loadCriteria();
 
-      setCriteriaList([...criteriaList, newCriterion]);
+      setShowModal(false);
+      setEditingId(null);
+      setCriterionName("");
+      setDescription("");
+
+      alert("Assessment category updated successfully.");
+    } catch (err) {
+      alert(err.message);
     }
-
-    setCriterionName("");
-    setDescription("");
-    setWeight("");
-    setEditingId(null);
-    setShowModal(false);
   }
 
-  function handleDeleteCriterion(id) {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this criterion?"
+  if (loading) {
+    return (
+      <div className="p-8 text-gray-600">
+        Loading recommendation criteria...
+      </div>
     );
-
-    if (!confirmed) return;
-
-    const updatedCriteria = criteriaList.filter(
-      (item) => item.id !== id
-    );
-
-    setCriteriaList(updatedCriteria);
   }
 
-  function toggleCriterion(id) {
-    const updatedCriteria = criteriaList.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          active: !item.active,
-        };
-      }
-
-      return item;
-    });
-
-    setCriteriaList(updatedCriteria);
+  if (error) {
+    return (
+      <div className="p-8 text-red-600">
+        {error}
+      </div>
+    );
   }
 
   return (
     <>
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-4xl font-bold text-[#293a6d]">
-            Recommendation Criteria
-          </h1>
+      {/* HEADER */}
+      <div>
+        <h1 className="text-4xl font-bold text-[#293a6d]">
+          Recommendation Criteria
+        </h1>
 
-          <p className="text-gray-600 mt-2">
-            Manage the factors used by Thinker for course recommendations.
-          </p>
-        </div>
-
-        <button
-          onClick={openAddModal}
-          className="bg-blue-900 hover:bg-[#293a6d] text-white px-6 py-3 rounded-lg"
-        >
-          + Add Criterion
-        </button>
+        <p className="mt-2 text-gray-600">
+          Manage the six assessment categories used by Thinker
+          to evaluate student skills.
+        </p>
       </div>
 
-      {/* Criteria Table */}
-      <div className="mt-8">
-        <table className="w-full bg-white rounded-lg overflow-hidden">
-          <thead className="bg-blue-900 text-white">
-            <tr>
-              <th className="text-left p-4">
-                Criterion
-              </th>
+      {/* INFORMATION */}
+      <div className="mt-6 rounded-lg border border-blue-100 bg-blue-50 p-5">
+        <h2 className="font-bold text-[#293a6d]">
+          How Recommendation Scoring Works
+        </h2>
 
-              <th className="text-left p-4">
-                Description
-              </th>
+        <p className="mt-2 text-sm leading-relaxed text-gray-700">
+          Course compatibility percentages are calculated using
+          the student's six Skills Assessment categories and
+          the course-specific weights configured in Courses
+          Management. Interests and preferences are used only
+          to personalize the AI-generated explanation.
+        </p>
+      </div>
 
-              <th className="text-center p-4">
-                Weight
-              </th>
-
-              <th className="text-center p-4">
-                Status
-              </th>
-
-              <th className="text-center p-4">
-                Actions
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {criteriaList.map((item) => (
-              <tr
-                key={item.id}
-                className="border-b text-gray-800"
-              >
-                <td className="p-4 font-semibold">
-                  {item.name}
-                </td>
-
-                <td className="p-4">
-                  {item.description}
-                </td>
-
-                <td className="p-4 text-center font-semibold">
-                  {item.weight}%
-                </td>
-
-                <td className="p-4 text-center">
-                  <button
-                    onClick={() => toggleCriterion(item.id)}
-                    className={
-                      item.active
-                        ? "text-green-700 font-semibold"
-                        : "text-gray-500 font-semibold"
-                    }
-                  >
-                    {item.active ? "Active" : "Inactive"}
-                  </button>
-                </td>
-
-                <td className="p-4 text-center space-x-4">
-                  <button
-                    onClick={() => openEditModal(item)}
-                    className="text-blue-600 hover:underline"
-                  >
-                    Edit
-                  </button>
-
-                  <button
-                    onClick={() => handleDeleteCriterion(item.id)}
-                    className="text-red-600 hover:underline"
-                  >
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {criteriaList.length === 0 && (
+      {/* CRITERIA TABLE */}
+      <div className="mt-8 overflow-hidden rounded-lg bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-blue-900 text-white">
               <tr>
-                <td
-                  colSpan="5"
-                  className="text-center p-8 text-gray-600"
-                >
-                  No recommendation criteria found.
-                </td>
+                <th className="p-4 text-left">
+                  Assessment Category
+                </th>
+
+                <th className="p-4 text-left">
+                  Description
+                </th>
+
+                <th className="p-4 text-center">
+                  Status
+                </th>
+
+                <th className="p-4 text-center">
+                  Actions
+                </th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+
+            <tbody>
+              {criteriaList.map((item) => (
+                <tr
+                  key={item.id}
+                  className="border-b text-gray-800"
+                >
+                  <td className="p-4 font-semibold">
+                    {item.name}
+                  </td>
+
+                  <td className="p-4">
+                    {item.description || "No description provided."}
+                  </td>
+
+                  <td className="p-4 text-center">
+                    <span
+                      className={
+                        item.active
+                          ? "rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700"
+                          : "rounded-full bg-gray-200 px-3 py-1 text-xs font-semibold text-gray-600"
+                      }
+                    >
+                      {item.active ? "Active" : "Inactive"}
+                    </span>
+                  </td>
+
+                  <td className="p-4 text-center">
+                    <button
+                      onClick={() => openEditModal(item)}
+                      className="text-blue-600 hover:underline"
+                    >
+                      Edit
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {criteriaList.length === 0 && (
+                <tr>
+                  <td
+                    colSpan="4"
+                    className="p-8 text-center text-gray-600"
+                  >
+                    No assessment categories found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Add/Edit Modal */}
+      {/* EDIT MODAL */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
-          <div className="bg-white rounded-xl shadow-lg w-[550px] p-8 text-gray-800">
-
+        <div className="fixed inset-0 flex items-center justify-center bg-black/50 px-6">
+          <div className="w-full max-w-[550px] rounded-xl bg-white p-8 text-gray-800 shadow-lg">
             <h2 className="text-2xl font-bold text-green-700">
-              {editingId !== null
-                ? "Edit Criterion"
-                : "Add Criterion"}
+              Edit Assessment Category
             </h2>
 
-            {/* Criterion Name */}
+            {/* CATEGORY NAME */}
             <div className="mt-6">
-              <label className="block font-semibold mb-2">
-                Criterion Name
+              <label className="mb-2 block font-semibold">
+                Category Name
               </label>
 
               <input
@@ -280,14 +261,14 @@ export default function CriteriaPage() {
                 onChange={(e) =>
                   setCriterionName(e.target.value)
                 }
-                placeholder="Enter criterion name"
-                className="w-full border rounded-lg p-3 text-gray-800 bg-white placeholder-gray-400"
+                placeholder="Enter category name"
+                className="w-full rounded-lg border bg-white p-3 text-gray-800 placeholder-gray-400"
               />
             </div>
 
-            {/* Description */}
+            {/* DESCRIPTION */}
             <div className="mt-6">
-              <label className="block font-semibold mb-2">
+              <label className="mb-2 block font-semibold">
                 Description
               </label>
 
@@ -296,45 +277,27 @@ export default function CriteriaPage() {
                 onChange={(e) =>
                   setDescription(e.target.value)
                 }
-                placeholder="Describe this criterion"
-                className="w-full border rounded-lg p-3 h-28 text-gray-800 bg-white placeholder-gray-400"
+                placeholder="Describe this assessment category"
+                className="h-28 w-full rounded-lg border bg-white p-3 text-gray-800 placeholder-gray-400"
               />
             </div>
 
-            {/* Weight */}
-            <div className="mt-6">
-              <label className="block font-semibold mb-2">
-                Weight (%)
-              </label>
-
-              <input
-                type="number"
-                min="1"
-                max="100"
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-                placeholder="Enter weight"
-                className="w-full border rounded-lg p-3 text-gray-800 bg-white placeholder-gray-400"
-              />
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex justify-end gap-4 mt-8">
+            {/* ACTIONS */}
+            <div className="mt-8 flex justify-end gap-4">
               <button
                 onClick={() => setShowModal(false)}
-                className="border px-6 py-3 rounded-lg hover:bg-gray-100"
+                className="rounded-lg border px-6 py-3 hover:bg-gray-100"
               >
                 Cancel
               </button>
 
               <button
                 onClick={handleSaveCriterion}
-                className="bg-green-700 hover:bg-green-800 text-white px-6 py-3 rounded-lg"
+                className="rounded-lg bg-green-700 px-6 py-3 text-white hover:bg-green-800"
               >
-                {editingId !== null ? "Update" : "Save"}
+                Update
               </button>
             </div>
-
           </div>
         </div>
       )}

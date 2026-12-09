@@ -8,7 +8,12 @@ from routes.students import router as students_router
 from routes.assessment import router as assessment_router
 from routes.questions import router as questions_router
 from fastapi.middleware.cors import CORSMiddleware
-
+from routes.email import router as email_router
+from routes.auth import router as auth_router
+from routes.courses import router as courses_router
+from routes.users import router as users_router
+from models.setting import Setting
+from routes.settings import router as settings_router
 
 app = FastAPI(
     title="Thinker API",
@@ -49,3 +54,8 @@ app.include_router(schools_router)
 app.include_router(students_router)
 app.include_router(assessment_router)
 app.include_router(questions_router)
+app.include_router(email_router)
+app.include_router(auth_router)
+app.include_router(courses_router)
+app.include_router(users_router)
+app.include_router(settings_router)

@@ -1,8 +1,90 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export default function AdminLogin() {
+  const router = useRouter();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleLogin(e) {
+    e.preventDefault();
+
+    setError("");
+    setLoading(true);
+
+    try {
+      // Authenticate staff account
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password: password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.detail || "Invalid email or password."
+        );
+      }
+
+      if (!data.access_token) {
+        throw new Error("Authentication token was not returned.");
+      }
+
+      // Retrieve authenticated user information
+      const userResponse = await fetch(`${API_URL}/auth/me`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${data.access_token}`,
+        },
+      });
+
+      const userData = await userResponse.json();
+
+      if (!userResponse.ok) {
+        throw new Error(
+          userData.detail || "Unable to retrieve account information."
+        );
+      }
+
+      // Store authenticated session
+      sessionStorage.setItem(
+        "thinkerAdminToken",
+        data.access_token
+      );
+
+      sessionStorage.setItem(
+        "thinkerAdminUser",
+        JSON.stringify(userData)
+      );
+
+      // Redirect to admin dashboard
+      router.push("/admin/dashboard");
+
+    } catch (err) {
+      setError(
+        err.message || "Unable to connect to the server."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-gray-100 flex items-center justify-center">
 
@@ -20,7 +102,10 @@ export default function AdminLogin() {
 
         </div>
 
-        <form className="mt-10 space-y-6">
+        <form
+          className="mt-10 space-y-6"
+          onSubmit={handleLogin}
+        >
 
           <div>
 
@@ -31,7 +116,10 @@ export default function AdminLogin() {
             <input
               type="email"
               placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="w-full border text-gray-600 border-black rounded-lg p-3"
+              required
             />
 
           </div>
@@ -45,16 +133,26 @@ export default function AdminLogin() {
             <input
               type="password"
               placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               className="w-full border text-gray-600 border-black rounded-lg p-3"
+              required
             />
 
           </div>
 
+          {error && (
+            <p className="text-red-600 text-sm text-center">
+              {error}
+            </p>
+          )}
+
           <button
             type="submit"
-            className="w-full bg-green-700 hover:bg-green-800 text-white py-3 rounded-lg font-semibold"
+            disabled={loading}
+            className="w-full bg-green-700 hover:bg-green-800 disabled:bg-green-400 text-white py-3 rounded-lg font-semibold"
           >
-            Login
+            {loading ? "Logging in..." : "Login"}
           </button>
 
         </form>

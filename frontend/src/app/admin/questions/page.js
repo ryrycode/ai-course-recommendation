@@ -1,20 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import questionsData from "@/data/mockAdminQuestions";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
-const categories = [
-  "All Categories",
-  "Analytical & Logical",
-  "Verbal & Linguistic",
-  "Quantitative & Numerical",
-  "Spatial & Mechanical",
-  "Interpersonal & Emotional",
-  "Organizational & Detail-Oriented",
-];
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export default function QuestionsPage() {
-  const [questions, setQuestions] = useState(questionsData);
+  const router = useRouter();
+
+  const [user, setUser] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [categories, setCategories] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All Categories");
 
@@ -22,9 +23,85 @@ export default function QuestionsPage() {
   const [editingQuestion, setEditingQuestion] = useState(null);
 
   const [formData, setFormData] = useState({
-    category: "Analytical & Logical",
+    category_id: "",
     question: "",
   });
+
+  async function apiRequest(endpoint, options = {}) {
+    const token = sessionStorage.getItem("thinkerAdminToken");
+
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        ...options.headers,
+      },
+    });
+
+    if (response.status === 401) {
+      sessionStorage.removeItem("thinkerAdminToken");
+      sessionStorage.removeItem("thinkerAdminUser");
+      router.replace("/admin/login");
+      throw new Error("Your session has expired. Please log in again.");
+    }
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        data?.detail || "Something went wrong. Please try again."
+      );
+    }
+
+    return data;
+  }
+
+  async function loadQuestions() {
+    const data = await apiRequest("/assessment/questions");
+    setQuestions(data);
+  }
+
+  async function loadCategories() {
+    const data = await apiRequest("/assessment/categories");
+    setCategories(data);
+  }
+
+  useEffect(() => {
+    async function initializePage() {
+      const token = sessionStorage.getItem("thinkerAdminToken");
+
+      if (!token) {
+        router.replace("/admin/login");
+        return;
+      }
+
+      try {
+        const currentUser = await apiRequest("/auth/me");
+
+        if (currentUser.role !== "SUPER_ADMIN") {
+          router.replace("/admin/dashboard");
+          return;
+        }
+
+        setUser(currentUser);
+
+        const [questionData, categoryData] = await Promise.all([
+          apiRequest("/assessment/questions"),
+          apiRequest("/assessment/categories"),
+        ]);
+
+        setQuestions(questionData);
+        setCategories(categoryData);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    initializePage();
+  }, [router]);
 
   const filteredQuestions = questions.filter((question) => {
     const matchesSearch = question.question
@@ -33,7 +110,7 @@ export default function QuestionsPage() {
 
     const matchesCategory =
       category === "All Categories" ||
-      question.category === category;
+      String(question.category_id) === category;
 
     return matchesSearch && matchesCategory;
   });
@@ -42,7 +119,9 @@ export default function QuestionsPage() {
     setEditingQuestion(null);
 
     setFormData({
-      category: "Analytical & Logical",
+      category_id: categories.length
+        ? String(categories[0].id)
+        : "",
       question: "",
     });
 
@@ -53,64 +132,79 @@ export default function QuestionsPage() {
     setEditingQuestion(question);
 
     setFormData({
-      category: question.category,
+      category_id: String(question.category_id),
       question: question.question,
     });
 
     setShowForm(true);
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!formData.question.trim()) {
+    if (!formData.question.trim() || !formData.category_id) {
+      alert("Please fill in all fields.");
       return;
     }
 
-    if (editingQuestion) {
-      setQuestions((previous) =>
-        previous.map((question) =>
-          question.id === editingQuestion.id
-            ? {
-                ...question,
-                category: formData.category,
-                question: formData.question,
-              }
-            : question
-        )
-      );
-    } else {
-      const newQuestion = {
-        id:
-          questions.length > 0
-            ? Math.max(...questions.map((question) => question.id)) + 1
-            : 1,
-        category: formData.category,
-        question: formData.question,
+    try {
+      const payload = {
+        category_id: Number(formData.category_id),
+        question: formData.question.trim(),
       };
 
-      setQuestions((previous) => [...previous, newQuestion]);
-    }
+      if (editingQuestion) {
+        payload.status = editingQuestion.status || "Active";
+      }
 
-    setShowForm(false);
-    setEditingQuestion(null);
+      const endpoint = editingQuestion
+        ? `/assessment/questions/${editingQuestion.id}`
+        : "/assessment/questions";
+
+      await apiRequest(endpoint, {
+        method: editingQuestion ? "PUT" : "POST",
+        body: JSON.stringify(payload),
+      });
+
+      await loadQuestions();
+
+      setShowForm(false);
+      setEditingQuestion(null);
+      setError("");
+    } catch (err) {
+      alert(err.message);
+    }
   }
 
-  function handleDelete(id) {
+  async function handleDelete(id) {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this question?"
+      "Are you sure you want to deactivate this question?"
     );
 
     if (!confirmed) return;
 
-    setQuestions((previous) =>
-      previous.filter((question) => question.id !== id)
+    try {
+      await apiRequest(`/assessment/questions/${id}`, {
+        method: "DELETE",
+      });
+
+      await loadQuestions();
+      setError("");
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  if (loading || !user) {
+    return (
+      <p className="text-gray-600">
+        Loading assessment questions...
+      </p>
     );
   }
 
   return (
     <div>
-
       {/* HEADER */}
       <div>
         <h1 className="text-4xl font-bold text-[#293a6d]">
@@ -122,11 +216,15 @@ export default function QuestionsPage() {
         </p>
       </div>
 
+      {error && (
+        <p className="mt-4 text-red-600">
+          {error}
+        </p>
+      )}
+
       {/* SEARCH / FILTER / ADD */}
-      <div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-
+      <div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between text-[#293a6d] placeholder:text-gray-400">
         <div className="flex flex-1 gap-4">
-
           <input
             type="text"
             placeholder="Search questions..."
@@ -140,23 +238,26 @@ export default function QuestionsPage() {
             onChange={(event) => setCategory(event.target.value)}
             className="rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#293a6d]"
           >
+            <option value="All Categories">
+              All Categories
+            </option>
+
             {categories.map((item) => (
-              <option key={item} value={item}>
-                {item}
+              <option key={item.id} value={String(item.id)}>
+                {item.name}
               </option>
             ))}
           </select>
-
         </div>
 
         <button
           type="button"
           onClick={openAddForm}
-          className="rounded-lg bg-[#293a6d] px-6 py-3 text-sm font-bold text-white hover:bg-[#1f2d59]"
+          disabled={categories.length === 0}
+          className="rounded-lg bg-[#293a6d] px-6 py-3 text-sm font-bold text-white hover:bg-[#1f2d59] disabled:opacity-50"
         >
           + Add Question
         </button>
-
       </div>
 
       {/* QUESTION COUNT */}
@@ -168,11 +269,8 @@ export default function QuestionsPage() {
 
       {/* QUESTIONS TABLE */}
       <div className="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-
         <div className="overflow-x-auto">
-
           <table className="w-full">
-
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-4 text-left text-sm font-bold text-[#293a6d]">
@@ -194,14 +292,12 @@ export default function QuestionsPage() {
             </thead>
 
             <tbody>
-
               {filteredQuestions.length > 0 ? (
                 filteredQuestions.map((question) => (
                   <tr
                     key={question.id}
                     className="border-t border-gray-100"
                   >
-
                     <td className="px-6 py-5 text-sm font-semibold text-gray-700">
                       {question.id}
                     </td>
@@ -217,9 +313,7 @@ export default function QuestionsPage() {
                     </td>
 
                     <td className="px-6 py-5">
-
                       <div className="flex justify-end gap-2">
-
                         <button
                           type="button"
                           onClick={() => openEditForm(question)}
@@ -235,11 +329,8 @@ export default function QuestionsPage() {
                         >
                           Delete
                         </button>
-
                       </div>
-
                     </td>
-
                   </tr>
                 ))
               ) : (
@@ -252,61 +343,46 @@ export default function QuestionsPage() {
                   </td>
                 </tr>
               )}
-
             </tbody>
-
           </table>
-
         </div>
-
       </div>
 
       {/* ADD / EDIT FORM */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6">
-
+        <div className="fixed inset-0 z-50 flex items-center justify-center text-[#293a6d] [&>option]:text-[#293a6d] bg-black/40 px-6">
           <div className="w-full max-w-xl rounded-2xl bg-white p-8 shadow-xl">
-
             <h2 className="text-2xl font-bold text-[#293a6d]">
               {editingQuestion ? "Edit Question" : "Add Question"}
             </h2>
 
-            <form
-              onSubmit={handleSubmit}
-              className="mt-6 space-y-5"
-            >
-
+            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
               {/* CATEGORY */}
               <div>
-
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Category
                 </label>
 
                 <select
-                  value={formData.category}
+                  value={formData.category_id}
                   onChange={(event) =>
                     setFormData({
                       ...formData,
-                      category: event.target.value,
+                      category_id: event.target.value,
                     })
                   }
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#293a6d]"
                 >
-                  {categories
-                    .filter((item) => item !== "All Categories")
-                    .map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
+                  {categories.map((item) => (
+                    <option key={item.id} value={String(item.id)}>
+                      {item.name}
+                    </option>
+                  ))}
                 </select>
-
               </div>
 
               {/* QUESTION */}
               <div>
-
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Question
                 </label>
@@ -323,12 +399,10 @@ export default function QuestionsPage() {
                   rows={5}
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#293a6d]"
                 />
-
               </div>
 
               {/* BUTTONS */}
               <div className="flex justify-end gap-3 pt-2">
-
                 <button
                   type="button"
                   onClick={() => {
@@ -346,16 +420,11 @@ export default function QuestionsPage() {
                 >
                   {editingQuestion ? "Save Changes" : "Add Question"}
                 </button>
-
               </div>
-
             </form>
-
           </div>
-
         </div>
       )}
-
     </div>
   );
 }

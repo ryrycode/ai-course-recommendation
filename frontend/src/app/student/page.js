@@ -57,7 +57,7 @@ export default function StudentPage() {
     }));
   }
 
-  function handleContinue() {
+  async function handleContinue() {
     if (
       !formData.fullName ||
       !formData.email ||
@@ -65,15 +65,60 @@ export default function StudentPage() {
       !formData.strand ||
       !formData.collegeYear
     ) {
+      alert("Please complete all fields.");
       return;
     }
 
-    sessionStorage.setItem(
-      "thinkerStudentInfo",
-      JSON.stringify(formData)
-    );
+    try {
+      const API_BASE_URL =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "http://127.0.0.1:8000";
 
-    router.push("/student/interests");
+      console.log("Creating student...");
+
+      const studentResponse = await fetch(
+        `${API_BASE_URL}/students/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            full_name: formData.fullName,
+            email: formData.email,
+            current_school: formData.currentSchool,
+            strand: formData.strand,
+            college_year: Number(formData.collegeYear),
+          }),
+        }
+      );
+
+      if (!studentResponse.ok) {
+        const errorText = await studentResponse.text();
+        console.error("Failed to create student:", errorText);
+        alert("Failed to save student information.");
+        return;
+      }
+
+      const student = await studentResponse.json();
+
+      console.log("Student created:", student);
+
+      sessionStorage.setItem(
+        "thinkerStudentInfo",
+        JSON.stringify(formData)
+      );
+
+      sessionStorage.setItem(
+        "thinkerStudentId",
+        String(student.id)
+      );
+
+      router.push("/student/interests");
+    } catch (error) {
+      console.error("Error creating student:", error);
+      alert("Unable to connect to the backend.");
+    }
   }
 
   return (
@@ -375,13 +420,6 @@ export default function StudentPage() {
                 <button
                   type="button"
                   onClick={handleContinue}
-                  disabled={
-                    !formData.fullName ||
-                    !formData.email ||
-                    !formData.currentSchool ||
-                    !formData.strand ||
-                    !formData.collegeYear
-                  }
                   className={`rounded-full px-4 py-1.5 text-[8px] font-bold text-white transition ${
                     formData.fullName &&
                     formData.email &&
